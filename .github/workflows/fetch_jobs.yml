@@ -1,0 +1,55 @@
+name: Fetch jobs
+
+on:
+  schedule:
+    # 04:00 aur 13:00 UTC = 9 baje subah aur 6 baje shaam (Pakistan)
+    - cron: "0 4,13 * * *"
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Kaun se sources (comma se alag)"
+        default: "rozee,jooble,jobspy,yc"
+      rozee_max_items:
+        description: "Rozee se zyada se zyada jobs (har job $0.001)"
+        default: "150"
+
+concurrency:
+  group: fetch-jobs
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Model cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-v1
+
+      - name: Run pipeline
+        env:
+          JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
+          JOOBLE_HOST: ${{ vars.JOOBLE_HOST }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          SOURCES="${{ github.event.inputs.sources }}"
+          ROZEE_MAX="${{ github.event.inputs.rozee_max_items }}"
+          if [ -z "$SOURCES" ]; then
+            # Rozee paise leta hai: sirf subah wale run mein. Shaam ko baqi sources.
+            # (GitHub kabhi run der se chalata hai, is liye 09 UTC se pehle = subah wala run)
+            if [ "$(date -u +%-H)" -lt 9 ]; then SOURCES="rozee,jooble,jobspy,yc"; else SOURCES="jooble,jobspy,yc"; fi
+          fi
+          python -m pipeline.fetch_jobs --sources "$SOURCES" --rozee-max-items "${ROZEE_MAX:-150}"
