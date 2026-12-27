@@ -74,8 +74,34 @@ def fetch(token: str, keywords: list[str], cities: list[str], actor: str, max_it
     run_input = build_input(keywords, cities, max_items, max_per_query, since_days)
     log.info("rozee: actor %s chal raha hai (maxItems=%d)", actor, max_items)
     run = client.actor(actor).call(run_input=run_input)
-    if not run or run.get("status") not in (None, "SUCCEEDED"):
-        log.warning("rozee: run ka status %s", run and run.get("status"))
-    items = list(client.dataset(run["defaultDatasetId"]).iterate_items())
-    log.info("rozee: %d jobs aayin", len(items))
+    if run is None:
+        raise RuntimeError("Apify ne run ka koi jawab nahi diya")
+    run_id = _run_field(run, "id")
+    status = _run_field(run, "status")
+    status = getattr(status, "value", status)
+    log.info("rozee: Apify run %s, status %s", run_id, status)
+    if status not in (None, "SUCCEEDED"):
+        log.warning("rozee: run poora kamyab nahi (%s), jo jobs aayin woh le rahe hain", status)
+    return _read_run(client, run_id)
+
+
+def _run_field(run, name: str):
+    """apify-client 1.x dict deta hai, 3.x ek object. Dono se field nikalo."""
+    if isinstance(run, dict):
+        return run.get(name)
+    return getattr(run, name, None)
+
+
+def _read_run(client, run_id: str) -> list[Job]:
+    items = list(client.run(run_id).dataset().iterate_items())
+    log.info("rozee: %d jobs aayin (run %s)", len(items), run_id)
     return [to_job(item) for item in items]
+
+
+def fetch_from_run(token: str, run_id: str) -> list[Job]:
+    """Pehle se chal chuke Apify run ki jobs dobara parhna (actor dobara nahi chalta, paise nahi lagte)."""
+    if not token:
+        raise RuntimeError("APIFY_TOKEN set nahi hai")
+    from apify_client import ApifyClient
+
+    return _read_run(ApifyClient(token), run_id)

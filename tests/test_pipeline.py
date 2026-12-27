@@ -212,3 +212,45 @@ def test_jooble_retries_once_on_empty_answer():
     waits = []
     jobs = jooble.fetch(["intern"], ["Karachi"], "KEY", max_requests=5, session=Session(), sleep=waits.append)
     assert Session.calls == 2 and len(jobs) == 1 and waits == [4.0]
+
+
+class _FakeDataset:
+    def iterate_items(self):
+        yield {"jid": 1, "title": "Intern", "company": {"name": "A"}, "city": "Lahore",
+               "description": "d", "url": "https://www.rozee.pk/x-1"}
+
+
+class _FakeRunClient:
+    def dataset(self):
+        return _FakeDataset()
+
+
+@pytest.mark.parametrize("run_shape", ["dict", "object"])
+def test_rozee_reads_both_apify_client_versions(monkeypatch, run_shape):
+    class Status:
+        value = "SUCCEEDED"
+
+    class RunObj:
+        id = "RUN1"
+        status = Status()
+
+    run = {"id": "RUN1", "status": "SUCCEEDED"} if run_shape == "dict" else RunObj()
+
+    class FakeActor:
+        def call(self, run_input):
+            assert run_input["maxItems"] == 100
+            return run
+
+    class FakeClient:
+        def __init__(self, token): pass
+        def actor(self, name): return FakeActor()
+        def run(self, run_id):
+            assert run_id == "RUN1"
+            return _FakeRunClient()
+
+    import apify_client
+    monkeypatch.setattr(apify_client, "ApifyClient", FakeClient)
+    jobs = rozee.fetch("tok", ["intern"], ["Lahore"], "memo23/rozee-scraper", 100, 25, 2)
+    assert [j.title for j in jobs] == ["Intern"]
+    again = rozee.fetch_from_run("tok", "RUN1")
+    assert len(again) == 1

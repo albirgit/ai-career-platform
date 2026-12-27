@@ -36,6 +36,8 @@ def run_source(name: str, args) -> list[Job]:
                             max_requests=args.jooble_max_requests)
     if name == "rozee":
         from pipeline.sources import rozee
+        if args.rozee_from_run:
+            return rozee.fetch_from_run(_env("APIFY_TOKEN"), args.rozee_from_run)
         return rozee.fetch(_env("APIFY_TOKEN"), config.KEYWORDS, config.CITIES, config.ROZEE_ACTOR,
                            max_items=args.rozee_max_items, max_per_query=config.ROZEE_MAX_PER_QUERY,
                            since_days=args.rozee_since_days)
@@ -101,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--jooble-max-requests", type=int, default=config.JOOBLE_MAX_REQUESTS_PER_RUN)
     p.add_argument("--rozee-max-items", type=int, default=config.ROZEE_MAX_ITEMS_PER_RUN)
     p.add_argument("--rozee-since-days", type=int, default=config.ROZEE_SINCE_DAYS)
+    p.add_argument("--rozee-from-run", default="", help="pehle se chale Apify run ki id: actor dobara chalaye baghair us ki jobs lo")
     p.add_argument("--backfill-embeddings", action="store_true")
     p.add_argument("-v", "--verbose", action="store_true")
     args = p.parse_args(argv)

@@ -12,8 +12,11 @@ on:
         description: "Kaun se sources (comma se alag)"
         default: "rozee,jooble,jobspy,yc"
       rozee_max_items:
-        description: "Rozee se zyada se zyada jobs (har job $0.001)"
-        default: "150"
+        description: "Rozee se zyada se zyada jobs (har job $0.001; free Apify par 100 ki had)"
+        default: "100"
+      rozee_from_run:
+        description: "(Optional) Pehle se chale Apify run ki id: dobara paise diye baghair us ki jobs lo"
+        default: ""
 
 concurrency:
   group: fetch-jobs
@@ -66,6 +69,7 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           INPUT_SOURCES: ${{ github.event.inputs.sources }}
           INPUT_ROZEE_MAX: ${{ github.event.inputs.rozee_max_items }}
+          INPUT_ROZEE_FROM_RUN: ${{ github.event.inputs.rozee_from_run }}
           TRIGGER_SCHEDULE: ${{ github.event.schedule }}
         run: |
           SOURCES="$INPUT_SOURCES"
@@ -73,7 +77,8 @@ jobs:
             if [ "$TRIGGER_SCHEDULE" = "17 3 * * *" ]; then SOURCES="rozee,jooble,jobspy,yc"; else SOURCES="jooble,jobspy,yc"; fi
           fi
           echo "Sources: $SOURCES"
-          python -m pipeline.fetch_jobs --sources "$SOURCES" --rozee-max-items "${INPUT_ROZEE_MAX:-150}" --out data/last_run.csv
+          python -m pipeline.fetch_jobs --sources "$SOURCES" --rozee-max-items "${INPUT_ROZEE_MAX:-100}" \
+            --rozee-from-run "$INPUT_ROZEE_FROM_RUN" --out data/last_run.csv
 
       - name: Save jobs backup
         if: always()

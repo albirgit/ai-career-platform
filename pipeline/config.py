@@ -23,7 +23,7 @@ JOOBLE_HOST = "jooble.org"          # Pakistan wali key ho to "pk.jooble.org" .e
 
 # --- Rozee (Apify actor memo23/rozee-scraper): har job $0.001 ---
 ROZEE_ACTOR = "memo23/rozee-scraper"
-ROZEE_MAX_ITEMS_PER_RUN = 150       # roz ka run. Pehla bara run: --rozee-max-items 1500
+ROZEE_MAX_ITEMS_PER_RUN = 100       # Apify ke free account par actor ek run mein 100 se zyada nahi deta
 ROZEE_MAX_PER_QUERY = 25
 ROZEE_SINCE_DAYS = 2
 
