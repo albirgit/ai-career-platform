@@ -48,7 +48,7 @@ Hamza ke `ml/skills.py` aur `ml/embed.py` abhi na hon to pipeline unhein skip ka
 
 ## Roz ka khud chalne wala run (GitHub Actions)
 
-`.github/workflows/fetch_jobs.yml` roz **9 baje subah aur 6 baje shaam** (Pakistan) chalti hai.
+`.github/workflows/fetch_jobs.yml` roz **8:17 subah aur 5:17 shaam** (Pakistan) chalti hai. GitHub kabhi run ko ek do ghante der se chalata hai.
 GitHub repo → **Settings → Secrets and variables → Actions** mein yeh secrets daalein:
 
 - `JOOBLE_API_KEY`

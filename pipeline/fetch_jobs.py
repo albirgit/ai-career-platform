@@ -45,6 +45,7 @@ def run_source(name: str, args) -> list[Job]:
                                    results=config.JOBSPY_RESULTS_PER_SEARCH,
                                    linkedin_results=config.LINKEDIN_RESULTS_PER_SEARCH,
                                    hours_old=config.JOBSPY_HOURS_OLD, pause=config.JOBSPY_PAUSE_SECONDS,
+                                   linkedin_pause=config.LINKEDIN_PAUSE_SECONDS,
                                    include_linkedin=not args.no_linkedin)
     if name == "yc":
         from pipeline.sources import yc
@@ -116,6 +117,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.backfill_embeddings:
         return backfill(db_url)
 
+    if not args.dry_run and not db_url:
+        # Scraping se pehle hi rok do, warna saari jobs nikal kar aakhir mein zaya hoti hain
+        write_summary(["## Jobs pipeline run", "",
+                       "- SUPABASE_DB_URL set nahi hai: database ke baghair jobs save nahi ho sakti.",
+                       "- Local: .env mein daalein. GitHub: Settings > Secrets and variables > Actions.",
+                       "- Sirf dekhna ho to --dry-run lagayein."])
+        return 2
+
     sources = [s.strip() for s in args.sources.split(",") if s.strip()]
     collected: list[Job] = []
     per_source: Counter = Counter()
@@ -143,12 +152,19 @@ def main(argv: list[str] | None = None) -> int:
     if failed:
         lines.append("- Fail hue: " + "; ".join(failed))
 
+    # CSV hamesha likho: dry run ka natija bhi, aur asal run ka backup bhi
+    write_csv(Path(args.out), jobs)
     if args.dry_run:
-        write_csv(Path(args.out), jobs)
         lines.append(f"- Dry run: database mein kuch nahi likha, CSV: {args.out}")
     else:
         from pipeline import db
-        result = db.upsert_jobs(db_url, jobs)
+        try:
+            result = db.upsert_jobs(db_url, jobs)
+        except Exception as exc:
+            lines.append(f"- Database mein likhna fail: {exc.__class__.__name__}: {exc}")
+            lines.append(f"- Jobs ka backup: {args.out}")
+            write_summary(lines)
+            return 1
         lines.append(f"- Database: {result['inserted']} nayi, {result['updated']} update")
 
     write_summary(lines)

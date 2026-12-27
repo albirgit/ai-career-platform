@@ -66,13 +66,15 @@ def _search(site: str, keyword: str, city: str, results: int, hours_old: int, wi
 
 
 def fetch(keywords: list[str], linkedin_keywords: list[str], cities: list[str], *, results: int,
-          linkedin_results: int, hours_old: int, pause: float, include_linkedin: bool = True) -> list[Job]:
+          linkedin_results: int, hours_old: int, pause: float, include_linkedin: bool = True,
+          linkedin_pause: float | None = None) -> list[Job]:
     jobs: list[Job] = []
-    plan = [("indeed", keywords, results)]
+    plan = [("indeed", keywords, results, pause)]
     if include_linkedin:
-        plan.append(("linkedin", linkedin_keywords, linkedin_results))
+        plan.append(("linkedin", linkedin_keywords, linkedin_results,
+                     pause if linkedin_pause is None else linkedin_pause))
 
-    for site, site_keywords, n in plan:
+    for site, site_keywords, n, wait in plan:
         failures = 0
         for keyword in site_keywords:
             for city in cities:
@@ -88,7 +90,7 @@ def fetch(keywords: list[str], linkedin_keywords: list[str], cities: list[str], 
                     if failures >= 3:  # lagataar 3 fail = shayad block. Is site ko chhor do.
                         log.warning("jobspy %s: lagataar fail, is run mein %s band", site, site)
                         break
-                time.sleep(pause)
+                time.sleep(wait)
             else:
                 continue
             break

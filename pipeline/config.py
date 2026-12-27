@@ -32,6 +32,7 @@ JOBSPY_RESULTS_PER_SEARCH = 20
 LINKEDIN_RESULTS_PER_SEARCH = 10
 JOBSPY_HOURS_OLD = 72
 JOBSPY_PAUSE_SECONDS = 3            # har search ke beech saans
+LINKEDIN_PAUSE_SECONDS = 8          # LinkedIn 429 (block) deta hai, is liye zyada wakfa
 
 # --- Embeddings ---
 EMBED_BATCH_SIZE = 64

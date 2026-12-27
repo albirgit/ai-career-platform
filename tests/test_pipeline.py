@@ -165,3 +165,30 @@ def test_dry_run_end_to_end(monkeypatch, tmp_path):
     assert code == 0
     rows = pd.read_csv(out)
     assert len(rows) == 1  # rozee aur jooble ki same job ek ho gayi
+
+
+def test_stops_before_scraping_without_db_url(monkeypatch, tmp_path):
+    called = []
+    monkeypatch.setattr(fetch_jobs, "run_source", lambda name, args: called.append(name) or [])
+    monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
+    code = fetch_jobs.main(["--sources", "jooble", "--out", str(tmp_path / "x.csv")])
+    assert code == 2 and called == []
+
+
+def test_db_failure_keeps_csv_backup(monkeypatch, tmp_path):
+    from pipeline import db as db_module
+    monkeypatch.setenv("SUPABASE_DB_URL", "postgresql://example")
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
+    monkeypatch.setattr(fetch_jobs, "run_source",
+                        lambda name, args: [Job(name, "1", "Data Analyst", "XYZ", "Karachi", "d", "https://a")])
+    monkeypatch.setitem(sys.modules, "ml.skills", None)
+    monkeypatch.setitem(sys.modules, "ml.embed", None)
+
+    def boom(url, jobs):
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr(db_module, "upsert_jobs", boom)
+    out = tmp_path / "backup.csv"
+    assert fetch_jobs.main(["--sources", "jooble", "--out", str(out)]) == 1
+    assert len(pd.read_csv(out)) == 1

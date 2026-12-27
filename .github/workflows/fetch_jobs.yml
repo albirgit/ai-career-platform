@@ -2,8 +2,10 @@ name: Fetch jobs
 
 on:
   schedule:
-    # 04:00 aur 13:00 UTC = 9 baje subah aur 6 baje shaam (Pakistan)
-    - cron: "0 4,13 * * *"
+    # UTC mein. 03:17 = 8:17 subah, 12:17 = 5:17 shaam (Pakistan).
+    # :00 par GitHub bohat runs der se chalata hai, is liye beech ka minute.
+    - cron: "17 3 * * *"   # subah: Rozee bhi
+    - cron: "17 12 * * *"  # shaam: Rozee ke baghair (Apify credit bachane ke liye)
   workflow_dispatch:
     inputs:
       sources:
@@ -22,6 +24,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Check secrets
+        env:
+          JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          missing=""
+          [ -z "$SUPABASE_DB_URL" ] && missing="$missing SUPABASE_DB_URL"
+          [ -z "$JOOBLE_API_KEY" ] && missing="$missing JOOBLE_API_KEY"
+          [ -z "$APIFY_TOKEN" ] && missing="$missing APIFY_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "::warning::Yeh secrets khaali hain:$missing (repo Settings > Secrets and variables > Actions)"
+          fi
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL ke baghair jobs save nahi ho sakti. Pehle yeh secret daalein."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -44,12 +64,22 @@ jobs:
           JOOBLE_HOST: ${{ vars.JOOBLE_HOST }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          INPUT_SOURCES: ${{ github.event.inputs.sources }}
+          INPUT_ROZEE_MAX: ${{ github.event.inputs.rozee_max_items }}
+          TRIGGER_SCHEDULE: ${{ github.event.schedule }}
         run: |
-          SOURCES="${{ github.event.inputs.sources }}"
-          ROZEE_MAX="${{ github.event.inputs.rozee_max_items }}"
+          SOURCES="$INPUT_SOURCES"
           if [ -z "$SOURCES" ]; then
-            # Rozee paise leta hai: sirf subah wale run mein. Shaam ko baqi sources.
-            # (GitHub kabhi run der se chalata hai, is liye 09 UTC se pehle = subah wala run)
-            if [ "$(date -u +%-H)" -lt 9 ]; then SOURCES="rozee,jooble,jobspy,yc"; else SOURCES="jooble,jobspy,yc"; fi
+            if [ "$TRIGGER_SCHEDULE" = "17 3 * * *" ]; then SOURCES="rozee,jooble,jobspy,yc"; else SOURCES="jooble,jobspy,yc"; fi
           fi
-          python -m pipeline.fetch_jobs --sources "$SOURCES" --rozee-max-items "${ROZEE_MAX:-150}"
+          echo "Sources: $SOURCES"
+          python -m pipeline.fetch_jobs --sources "$SOURCES" --rozee-max-items "${INPUT_ROZEE_MAX:-150}" --out data/last_run.csv
+
+      - name: Save jobs backup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jobs-${{ github.run_id }}
+          path: data/last_run.csv
+          if-no-files-found: ignore
+          retention-days: 14
