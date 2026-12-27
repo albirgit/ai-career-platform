@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import time
 
 import requests
 
@@ -28,26 +29,40 @@ def to_job(item: dict, query_city: str | None = None) -> Job:
 
 
 def fetch(keywords: list[str], cities: list[str], api_key: str, host: str = "jooble.org",
-          max_requests: int = 40, session: requests.Session | None = None, timeout: int = 20) -> list[Job]:
+          max_requests: int = 40, session: requests.Session | None = None, timeout: int = 20,
+          pause: float = 2.0, sleep=time.sleep) -> list[Job]:
+    """Jooble tez requests ko khaali jawab deta hai, is liye har request ke beech `pause` second.
+    Khaali jawab aaye to ek dafa ruk kar dobara try (yeh bhi requests ki had mein ginta hai)."""
     if not api_key:
         raise RuntimeError("JOOBLE_API_KEY set nahi hai")
     http = session or requests.Session()
     url = f"https://{host}/api/{api_key}"
     jobs: list[Job] = []
     used = 0
+
+    def call(keyword: str, city: str) -> tuple[list[dict], int | None]:
+        resp = http.post(url, json={"keywords": keyword, "location": city, "page": 1}, timeout=timeout)
+        resp.raise_for_status()
+        data = resp.json()
+        return data.get("jobs", []) or [], data.get("totalCount")
+
     for keyword in keywords:
         for city in cities:
             if used >= max_requests:
                 log.info("jooble: %d requests ki had poori, baqi searches agle run mein", max_requests)
                 return jobs
+            if used:
+                sleep(pause)
             used += 1
             try:
-                resp = http.post(url, json={"keywords": keyword, "location": city, "page": 1}, timeout=timeout)
-                resp.raise_for_status()
-                items = resp.json().get("jobs", [])
+                items, total = call(keyword, city)
+                if not items and used < max_requests:
+                    sleep(pause * 2)
+                    used += 1
+                    items, total = call(keyword, city)
             except Exception as exc:  # ek search fail ho to baqi chalti rahein
                 log.warning("jooble: '%s' / %s fail: %s", keyword, city, exc)
                 continue
             jobs.extend(to_job(item, city) for item in items)
-            log.info("jooble: '%s' / %s -> %d", keyword, city, len(items))
+            log.info("jooble: '%s' / %s -> %d (totalCount=%s)", keyword, city, len(items), total)
     return jobs

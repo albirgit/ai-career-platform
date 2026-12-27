@@ -65,7 +65,8 @@ def test_jooble_mapping_and_request_budget():
             assert url.endswith("/api/KEY") and "keywords" in json
             return FakeResp()
 
-    jobs = jooble.fetch(["intern", "trainee"], ["Lahore", "Karachi"], "KEY", max_requests=3, session=FakeSession())
+    jobs = jooble.fetch(["intern", "trainee"], ["Lahore", "Karachi"], "KEY", max_requests=3, session=FakeSession(),
+                       sleep=lambda s: None)
     assert FakeSession.calls == 3
     j = jobs[0]
     assert (j.source, j.title, j.city, j.date_posted) == ("jooble", "Junior Python Developer", "Lahore", "2026-12-20")
@@ -192,3 +193,22 @@ def test_db_failure_keeps_csv_backup(monkeypatch, tmp_path):
     out = tmp_path / "backup.csv"
     assert fetch_jobs.main(["--sources", "jooble", "--out", str(out)]) == 1
     assert len(pd.read_csv(out)) == 1
+
+
+def test_jooble_retries_once_on_empty_answer():
+    answers = [[], [{"title": "Intern", "link": "https://j/1", "id": 1, "location": "Karachi"}]]
+
+    class Resp:
+        def __init__(self, jobs): self._jobs = jobs
+        def raise_for_status(self): pass
+        def json(self): return {"totalCount": len(self._jobs), "jobs": self._jobs}
+
+    class Session:
+        calls = 0
+        def post(self, url, json, timeout):
+            Session.calls += 1
+            return Resp(answers.pop(0))
+
+    waits = []
+    jobs = jooble.fetch(["intern"], ["Karachi"], "KEY", max_requests=5, session=Session(), sleep=waits.append)
+    assert Session.calls == 2 and len(jobs) == 1 and waits == [4.0]
