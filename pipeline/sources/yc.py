@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 
-from pipeline.models import Job, norm_city, parse_date
+from pipeline.models import Job, in_pakistan, norm_city, parse_date
 
 log = logging.getLogger(__name__)
 
@@ -49,16 +49,18 @@ def to_job(item: dict) -> Job:
     if isinstance(skills, str):
         skills = skills.split(",")
     remote_flag = _pick(item, "remote")
-    city = norm_city(location)
+    remote = bool(remote_flag) or "remote" in str(location or "").lower()
+    # Sirf Pakistan ki location ko shehar do ("Hyderabad, India" Pakistan wala Hyderabad nahi)
+    city = norm_city(location) if in_pakistan(location) else None
     return Job(
         source="yc",
         source_job_id=str(_pick(item, "id") or _pick(item, "url") or ""),
         title=_pick(item, "title") or "",
         company=company,
-        city=city or ("Remote" if "remote" in str(location or "").lower() else None),
+        city=city or ("Remote" if remote else None),
         description=_pick(item, "description") or "",
         apply_url=_pick(item, "url") or "",
-        is_remote=bool(remote_flag) or "remote" in str(location or "").lower(),
+        is_remote=remote,
         skills=list(skills),
         date_posted=parse_date(_pick(item, "date")),
     )
