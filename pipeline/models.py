@@ -53,6 +53,26 @@ def norm_city(location) -> str | None:
     return None
 
 
+_FOREIGN = re.compile(
+    r"\b(india|telangana|sindh, india|united states|usa|u\.s\.|united kingdom|uk|england|canada|australia|"
+    r"uae|dubai|saudi|qatar|germany|remote, us)\b|,\s*[A-Z]{2}\s*(\d{5})?$"
+)
+
+
+def in_pakistan(location) -> bool:
+    """Kya yeh location Pakistan ki hai? 'Lahore, Pakistan' haan; 'Remote, US' ya 'Hyderabad, India' nahi."""
+    if not location:
+        return False
+    text = str(location)
+    low = text.lower()
+    if "pakistan" in low or re.search(r"\bpk\b", low):
+        return True
+    if _FOREIGN.search(low) or re.search(r",\s*[A-Z]{2}(\s+\d{5})?\s*$", text):
+        return False  # doosra mulk, ya US jaisa "City, ST"
+    city = norm_city(text)
+    return city is not None and city != "Remote"
+
+
 def parse_date(value) -> str | None:
     """Har shakal ki date ko 'YYYY-MM-DD' banao. Na samajh aaye to None."""
     if value is None or value == "":

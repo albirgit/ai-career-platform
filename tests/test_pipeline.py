@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from pipeline import db, enrich, fetch_jobs
-from pipeline.models import Job, clean_text, dedup, norm_city, parse_date
+from pipeline.models import Job, clean_text, dedup, in_pakistan, norm_city, parse_date
 from pipeline.sources import jobspy_source, jooble, rozee, yc
 
 
@@ -196,7 +196,7 @@ def test_db_failure_keeps_csv_backup(monkeypatch, tmp_path):
 
 
 def test_jooble_retries_once_on_empty_answer():
-    answers = [[], [{"title": "Intern", "link": "https://j/1", "id": 1, "location": "Karachi"}]]
+    answers = [[], [{"title": "Intern", "link": "https://j/1", "id": 1, "location": "Karachi, Pakistan"}]]
 
     class Resp:
         def __init__(self, jobs): self._jobs = jobs
@@ -254,3 +254,33 @@ def test_rozee_reads_both_apify_client_versions(monkeypatch, run_shape):
     assert [j.title for j in jobs] == ["Intern"]
     again = rozee.fetch_from_run("tok", "RUN1")
     assert len(again) == 1
+
+
+def test_in_pakistan():
+    assert in_pakistan("Lahore, Punjab, Pakistan")
+    assert in_pakistan("Karachi")
+    assert in_pakistan("Pakistan")
+    assert in_pakistan("Islamabad, ICT, PK")
+    assert not in_pakistan("Hyderabad, Telangana, India")
+    assert not in_pakistan("Austin, TX")
+    assert not in_pakistan("Remote")
+    assert not in_pakistan("New York, NY 10001")
+    assert not in_pakistan(None)
+
+
+def test_jooble_drops_foreign_jobs_and_never_borrows_search_city():
+    class Resp:
+        def raise_for_status(self): pass
+        def json(self):
+            return {"totalCount": 2, "jobs": [
+                {"title": "Pharmacy Intern", "company": "Walgreens", "location": "Chicago, IL", "link": "https://j/us", "id": 1},
+                {"title": "Data Analyst", "company": "XYZ", "location": "Lahore, Pakistan", "link": "https://j/pk", "id": 2}]}
+
+    class Session:
+        def post(self, url, json, timeout):
+            assert json["location"] == "Lahore, Pakistan"
+            return Resp()
+
+    jobs = jooble.fetch(["intern"], ["Lahore"], "KEY", max_requests=1, session=Session(), sleep=lambda s: None)
+    assert [j.company for j in jobs] == ["XYZ"] and jobs[0].city == "Lahore"
+    assert jooble.to_job({"title": "X", "location": "Chicago, IL", "link": "l"}).city is None

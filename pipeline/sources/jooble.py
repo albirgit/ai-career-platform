@@ -6,15 +6,15 @@ import time
 
 import requests
 
-from pipeline.models import Job, norm_city, parse_date
+from pipeline.models import Job, in_pakistan, norm_city, parse_date
 
 log = logging.getLogger(__name__)
 
 
-def to_job(item: dict, query_city: str | None = None) -> Job:
+def to_job(item: dict) -> Job:
     location = item.get("location") or ""
     title = item.get("title") or ""
-    city = norm_city(location) or norm_city(query_city)
+    city = norm_city(location)  # sirf job ki apni location se, search wale shehar se kabhi nahi
     return Job(
         source="jooble",
         source_job_id=str(item.get("id") or item.get("link") or ""),
@@ -41,7 +41,8 @@ def fetch(keywords: list[str], cities: list[str], api_key: str, host: str = "joo
     used = 0
 
     def call(keyword: str, city: str) -> tuple[list[dict], int | None]:
-        resp = http.post(url, json={"keywords": keyword, "location": city, "page": 1}, timeout=timeout)
+        resp = http.post(url, json={"keywords": keyword, "location": f"{city}, Pakistan", "page": 1},
+                         timeout=timeout)
         resp.raise_for_status()
         data = resp.json()
         return data.get("jobs", []) or [], data.get("totalCount")
@@ -63,6 +64,8 @@ def fetch(keywords: list[str], cities: list[str], api_key: str, host: str = "joo
             except Exception as exc:  # ek search fail ho to baqi chalti rahein
                 log.warning("jooble: '%s' / %s fail: %s", keyword, city, exc)
                 continue
-            jobs.extend(to_job(item, city) for item in items)
-            log.info("jooble: '%s' / %s -> %d (totalCount=%s)", keyword, city, len(items), total)
+            kept = [to_job(item) for item in items if in_pakistan(item.get("location"))]
+            jobs.extend(kept)
+            log.info("jooble: '%s' / %s -> %d, Pakistan ki %d (totalCount=%s)",
+                     keyword, city, len(items), len(kept), total)
     return jobs

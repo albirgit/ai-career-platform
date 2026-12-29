@@ -9,7 +9,7 @@ import logging
 import math
 import time
 
-from pipeline.models import Job, norm_city, parse_date
+from pipeline.models import Job, in_pakistan, norm_city, parse_date
 
 log = logging.getLogger(__name__)
 
@@ -80,9 +80,10 @@ def fetch(keywords: list[str], linkedin_keywords: list[str], cities: list[str], 
             for city in cities:
                 try:
                     df = _search(site, keyword, city, n, hours_old, with_description=(site == "linkedin"))
-                    found = [to_job(r) for r in df.to_dict("records")]
+                    records = df.to_dict("records")
+                    found = [to_job(r) for r in records if in_pakistan(_val(r, "location"))]
                     jobs.extend(found)
-                    log.info("jobspy %s: '%s' / %s -> %d", site, keyword, city, len(found))
+                    log.info("jobspy %s: '%s' / %s -> %d, Pakistan ki %d", site, keyword, city, len(records), len(found))
                     failures = 0
                 except Exception as exc:
                     failures += 1
