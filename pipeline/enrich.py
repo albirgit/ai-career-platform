@@ -3,7 +3,7 @@
 Hamza ke functions abhi na hon to pipeline phir bhi chalti hai: skills sirf wohi rehti hain
 jo source ne di (Rozee), aur embedding khaali rehti hai. Baad mein
 `python -m pipeline.fetch_jobs --backfill-embeddings` se purani jobs bhar jayengi.
-Expected modules (contracts.md): ml/skills.py -> extract_skills(text), ml/embed.py -> embed_texts(texts)
+Expected (contracts.md): ml/skills.py -> extract_skills(text); ml package -> embed_texts(texts) (ml/embeddings.py, re-exported in ml/__init__.py)
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def add_skills(jobs: list[Job]) -> int:
 
 
 def embed_rows(texts: list[str]) -> list[list[float]] | None:
-    embed_texts = _load("ml.embed", "embed_texts")
+    embed_texts = _load("ml", "embed_texts")
     if embed_texts is None:
         return None
     out: list[list[float]] = []

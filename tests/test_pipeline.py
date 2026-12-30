@@ -124,12 +124,10 @@ def test_yc_mapping_flexible_names():
 def test_enrich_uses_hamza_functions_when_present(monkeypatch):
     skills_mod = types.ModuleType("ml.skills")
     skills_mod.extract_skills = lambda text: ["Python"] if "python" in text.lower() else []
-    embed_mod = types.ModuleType("ml.embed")
-    embed_mod.embed_texts = lambda texts: [[0.1] * 384 for _ in texts]
     ml_pkg = types.ModuleType("ml")
+    ml_pkg.embed_texts = lambda texts: [[0.1] * 384 for _ in texts]
     monkeypatch.setitem(sys.modules, "ml", ml_pkg)
     monkeypatch.setitem(sys.modules, "ml.skills", skills_mod)
-    monkeypatch.setitem(sys.modules, "ml.embed", embed_mod)
     jobs = [Job("jooble", "1", "Python Intern", "A", "Lahore", "desc", "https://a")]
     assert enrich.add_skills(jobs) == 1 and jobs[0].skills == ["python"]
     assert enrich.add_embeddings(jobs) == 1 and len(jobs[0].embedding) == 384
@@ -137,7 +135,7 @@ def test_enrich_uses_hamza_functions_when_present(monkeypatch):
 
 def test_enrich_skips_without_ml(monkeypatch):
     monkeypatch.setitem(sys.modules, "ml.skills", None)
-    monkeypatch.setitem(sys.modules, "ml.embed", None)
+    monkeypatch.setitem(sys.modules, "ml", None)
     jobs = [Job("jooble", "1", "Python Intern", "A", "Lahore", "desc", "https://a")]
     assert enrich.add_skills(jobs) == 0 and enrich.add_embeddings(jobs) == 0
 
@@ -160,7 +158,7 @@ def test_dry_run_end_to_end(monkeypatch, tmp_path):
 
     monkeypatch.setattr(fetch_jobs, "run_source", fake_run_source)
     monkeypatch.setitem(sys.modules, "ml.skills", None)
-    monkeypatch.setitem(sys.modules, "ml.embed", None)
+    monkeypatch.setitem(sys.modules, "ml", None)
     out = tmp_path / "run.csv"
     code = fetch_jobs.main(["--sources", "rozee,jooble,jobspy", "--dry-run", "--out", str(out)])
     assert code == 0
@@ -184,7 +182,7 @@ def test_db_failure_keeps_csv_backup(monkeypatch, tmp_path):
     monkeypatch.setattr(fetch_jobs, "run_source",
                         lambda name, args: [Job(name, "1", "Data Analyst", "XYZ", "Karachi", "d", "https://a")])
     monkeypatch.setitem(sys.modules, "ml.skills", None)
-    monkeypatch.setitem(sys.modules, "ml.embed", None)
+    monkeypatch.setitem(sys.modules, "ml", None)
 
     def boom(url, jobs):
         raise RuntimeError("connection refused")

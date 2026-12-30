@@ -31,7 +31,7 @@ Pipeline aur app inhein isi raaste se import karti hain:
 | File | Function |
 | --- | --- |
 | `ml/skills.py` | `extract_skills(text: str) -> list[str]` (CV aur job description dono) |
-| `ml/embed.py` | `embed_texts(texts: list[str]) -> list[list[float]]` (har text ke 384 numbers) |
+| `ml/embeddings.py` (`ml` package se export) | `embed_texts(texts: list[str]) -> list[list[float]]` (har text ke 384 numbers) |
 | `ml/cv_parser.py` | `parse_cv(file_path) -> dict` |
 | `ml/matcher.py` | `rank_jobs(profile, jobs, top_k=20) -> list[dict]` |
 
