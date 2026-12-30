@@ -2,6 +2,7 @@
 import csv
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -81,6 +82,49 @@ def load_courses():
     for topic, links in raw.items():
         courses.setdefault(normalise_skills([topic])[0], []).extend(links)
     return courses
+
+
+# YC posts carry their visa rule and, since the location fix, their location as a line of the text.
+_US_ONLY = re.compile(r"^US citizen/visa only$", re.I | re.M)
+_LOCATION = re.compile(r"^Location: (.+)$", re.M)
+
+
+def can_apply(job):
+    """False for a YC job that someone in Pakistan cannot take: on site abroad, or US visa only."""
+    if job.get("source") != "yc":
+        return True
+    if job.get("city") and job["city"] != "Remote":
+        return True  # the pipeline only saves a city when it is in Pakistan
+    if "pakistan" in (job_location(job) or "").lower():
+        return True
+    return bool(job.get("is_remote")) and not _US_ONLY.search(job.get("description") or "")
+
+
+def job_location(job):
+    """The full location of a YC job, such as "Remote (US)", or None if it was not saved."""
+    found = _LOCATION.findall(job.get("description") or "") if job.get("source") == "yc" else []
+    return found[-1].strip() if found else None
+
+
+# A skill with no courses of its own shows those of the nearest topic.
+RELATED_TOPIC = {
+    **dict.fromkeys(("mysql", "sql server", "oracle", "sqlite", "mariadb", "database design"), "sql"),
+    **dict.fromkeys(("mongodb", "cassandra", "neo4j"), "nosql"),
+}
+
+
+def courses_for(skill):
+    courses = load_courses()
+    return courses.get(skill) or courses.get(RELATED_TOPIC.get(skill), [])
+
+
+def warm_up():
+    """Read the jobs once at startup, so that the first student does not wait for it."""
+    try:
+        jobs, _ = load_jobs()
+        rank_jobs({"skills": []}, [j for j in jobs if can_apply(j)], top_k=1)
+    except Exception as error:
+        print("Warm-up failed:", type(error).__name__)
 
 
 def save_application(session_id, job_id):

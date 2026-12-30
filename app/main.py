@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import UUID
@@ -23,6 +24,7 @@ FIELDS = ("job_id", "source", "title", "company", "city", "is_remote",
 @asynccontextmanager
 async def lifespan(_):
     backend.load_model()  # load at startup so the first student does not wait
+    threading.Thread(target=backend.warm_up, daemon=True).start()  # the page opens meanwhile
     yield
 
 
@@ -53,6 +55,7 @@ def merge_repeats(ranked, by_id):
 
 def results(profile):
     jobs, is_sample = backend.load_jobs()
+    jobs = [j for j in jobs if backend.can_apply(j)]
     by_id = {j["job_id"]: j for j in jobs}
     matches = []
     ranked = backend.rank_jobs(profile, jobs, top_k=len(jobs))  # best first
@@ -60,12 +63,12 @@ def results(profile):
     total = sum(r["score"] >= MATCH_MIN_SCORE for r, _ in ranked)
     for r, job in ranked[:max(total, TOP_JOBS)]:
         matches.append({**{k: job.get(k) for k in FIELDS},
+                        "location": backend.job_location(job),
                         "score": float(r["score"]), "reason": r["reason"],
                         "matched": r["matched_skills"], "missing": r["missing_skills"],
                         "required_missing": r.get("required_missing", []),
                         "min_years": r.get("min_experience_years", 0)})
-    courses = backend.load_courses()
-    wanted = {s: courses.get(s, [])[:3] for m in matches[:TOP_JOBS] for s in m["missing"]}
+    wanted = {s: backend.courses_for(s)[:3] for m in matches[:TOP_JOBS] for s in m["missing"]}
     names = set(profile.get("skills") or [])
     for m in matches:
         names.update(m["matched"], m["missing"])

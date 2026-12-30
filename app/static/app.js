@@ -14,7 +14,7 @@ function notice(text) { const n = $("#notice"); n.textContent = text; n.hidden =
 function jobCard(j) {
   const pct = Math.round(j.score * 100);
   const colour = pct >= 70 ? "#1f4d3f" : pct >= 40 ? "#a8833f" : "#b4603c";
-  const meta = [j.company, j.city, j.is_remote && j.city !== "Remote" ? "Remote" : "", j.date_posted ? "Posted " + String(j.date_posted).slice(0, 10) : "", j.source ? "Source: " + j.source : ""].filter(Boolean).join(" · ");
+  const meta = [j.company, j.location || j.city, j.is_remote && !/remote/i.test(j.location || j.city || "") ? "Remote" : "", j.date_posted ? "Posted " + String(j.date_posted).slice(0, 10) : "", j.source ? "Source: " + j.source : ""].filter(Boolean).join(" · ");
   const url = /^https?:\/\//.test(j.apply_url || "") ? j.apply_url : "";
   const action = !url ? '<span class="muted">This job has no link.</span>'
     : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener" data-apply="${esc(j.job_id)}">${applied.has(j.job_id) ? "Applied · open again ↗" : "Apply ↗"}</a>`;

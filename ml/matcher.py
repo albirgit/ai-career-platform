@@ -5,7 +5,7 @@ from functools import lru_cache
 import numpy as np
 
 from .embeddings import embed_texts, job_text, profile_text
-from .job_requirements import required_experience, skill_requirements
+from .job_requirements import read_requirements
 from .skills import add_implied, clean_text, extract_skills, is_scored, normalise_skills, skill_label
 
 # Tune these with: python -m ml.evaluate
@@ -60,8 +60,9 @@ def rank_jobs(profile: dict, jobs, top_k: int = 20) -> list[dict]:
 
 def check_job(profile, cv_skills, job) -> dict:
     """Skills and experience of one CV against one job."""
-    required, preferred = skill_requirements(job.get("description"))
-    wanted = list(dict.fromkeys(job_skills(job) + required + preferred))
+    description = job.get("description")
+    required, preferred, years = read_requirements(description if isinstance(description, str) else "")
+    wanted = list(dict.fromkeys([*job_skills(job), *required, *preferred]))
     matched, missing = compare_skills(cv_skills, wanted)
     scored = [s for s in matched if is_scored(s)]
 
@@ -71,7 +72,6 @@ def check_job(profile, cv_skills, job) -> dict:
     total = len(scored) + len(missing)
     overlap = total * weight(scored) / weight(scored + missing) if total else 0
     required_missing = [s for s in missing if s in required]
-    years = required_experience(job.get("description"))
     short = max(years - float(profile.get("experience_years") or 0), 0)
     factor = 1 - min(short * PENALTY_PER_YEAR, MAX_EXPERIENCE_PENALTY)
     if required_missing:
@@ -109,7 +109,13 @@ def job_skills(job) -> list[str]:
     if any(map(is_scored, saved)):
         return saved
     text = f"{clean_text(job.get('title'))}\n{clean_text(job.get('description'))}"
-    return list(dict.fromkeys(saved + extract_skills(text)))
+    return list(dict.fromkeys(saved + list(_skills_in(text))))
+
+
+@lru_cache(maxsize=10_000)
+def _skills_in(text) -> tuple:
+    """Remembered for the same reason as read_requirements()."""
+    return tuple(extract_skills(text))
 
 
 def similarities(profile, jobs) -> np.ndarray:

@@ -52,13 +52,16 @@ def to_job(item: dict) -> Job:
     remote = bool(remote_flag) or "remote" in str(location or "").lower()
     # Sirf Pakistan ki location ko shehar do ("Hyderabad, India" Pakistan wala Hyderabad nahi)
     city = norm_city(location) if in_pakistan(location) else None
+    description = _pick(item, "description") or ""
+    if location and not city:  # the city column is only for Pakistan, so keep the real place in the text
+        description = f"{description}\nLocation: {location}".strip()
     return Job(
         source="yc",
         source_job_id=str(_pick(item, "id") or _pick(item, "url") or ""),
         title=_pick(item, "title") or "",
         company=company,
         city=city or ("Remote" if remote else None),
-        description=_pick(item, "description") or "",
+        description=description,
         apply_url=_pick(item, "url") or "",
         is_remote=remote,
         skills=list(skills),

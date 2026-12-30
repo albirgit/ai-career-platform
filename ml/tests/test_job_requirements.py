@@ -10,6 +10,8 @@ from ml.job_requirements import required_experience, skill_requirements
     ("Fresh graduates welcome. 0-1 years experience", 0),
     ("We have 15 years of experience in this industry.", 0),
     ("3 years experience preferred", 0), ("A 4 year degree", 0), ("", 0),
+    ("Sales\nFull-time\n3+ years\n$160K - $185K", 3), ("Backend\n2-4 years\nWill sponsor", 2),
+    ("Contract\n2 years", 0), ("Full-time\nAny (new grads ok)", 0),
 ])
 def test_experience(text, years):
     assert required_experience(text) == years

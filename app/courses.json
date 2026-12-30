@@ -8960,5 +8960,61 @@
    "platform": "youtube.com",
    "free": true
   }
+ ],
+ "postgresql": [
+  {
+   "title": "PostgreSQL Course for Beginners",
+   "url": "https://www.freecodecamp.org/news/posgresql-course-for-beginners/",
+   "platform": "freecodecamp.org",
+   "free": true
+  },
+  {
+   "title": "Official PostgreSQL tutorial",
+   "url": "https://www.postgresql.org/docs/current/tutorial.html",
+   "platform": "postgresql.org",
+   "free": true
+  }
+ ],
+ "pandas": [
+  {
+   "title": "Learn Pandas",
+   "url": "https://www.kaggle.com/learn/pandas",
+   "platform": "kaggle.com",
+   "free": true
+  },
+  {
+   "title": "Pandas: getting started",
+   "url": "https://pandas.pydata.org/docs/getting_started/index.html",
+   "platform": "pandas.pydata.org",
+   "free": true
+  }
+ ],
+ "data analysis": [
+  {
+   "title": "Data Analysis with Python",
+   "url": "https://www.freecodecamp.org/learn/data-analysis-with-python/",
+   "platform": "freecodecamp.org",
+   "free": true
+  },
+  {
+   "title": "Pandas for Beginners: Learn Data Analysis with Python",
+   "url": "https://www.udemy.com/course/free-data-analysis-course-python-pandas/",
+   "platform": "udemy.com",
+   "free": true
+  }
+ ],
+ "natural language processing": [
+  {
+   "title": "Natural Language Processing with spaCy & Python",
+   "url": "https://www.freecodecamp.org/news/natural-language-processing-with-spacy-python-full-course/",
+   "platform": "freecodecamp.org",
+   "free": true
+  },
+  {
+   "title": "Advanced NLP with spaCy",
+   "url": "https://course.spacy.io/en/",
+   "platform": "course.spacy.io",
+   "free": true
+  }
  ]
 }

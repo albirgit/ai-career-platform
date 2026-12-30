@@ -3,6 +3,7 @@
 Simple wording rules, not language understanding: unusual phrasing will be missed.
 """
 import re
+from functools import lru_cache
 
 from .skills import clean_text, extract_skills, is_scored
 
@@ -15,6 +16,9 @@ _EXPERIENCE = re.compile(
     rf"(?:{_NUMBER}[^.\n;]{{0,40}}?\bexperience\b)"
     rf"|(?:\bexperience\b\s*(?:required)?\s*(?::|-|–|of)?\s*(?:(?:minimum|at least)\s*(?:of\s*)?)?{_NUMBER})"
     rf"|(?:\b(?:minimum|at least)\b\s*(?:of\s*)?{_NUMBER})", re.I)
+# A line that holds only "3+ years" or "2-4 years", as in YC posts. Without a "+" or a range it may
+# be the length of a contract, so a plain "2 years" does not count.
+_ONLY_YEARS = re.compile(r"(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2}\s*\+?)\s*(?:years?|yrs?)\.?", re.I)
 _ABOUT_COMPANY = re.compile(r"\b(?:we|our|company|founded|established|serving|in business)\b", re.I)
 
 
@@ -52,6 +56,9 @@ def required_experience(description) -> int:
     for sentence, kind in _lines(description):
         if kind == "optional" or _ABOUT_COMPANY.search(sentence):
             continue
+        only_years = _ONLY_YEARS.fullmatch(sentence.strip())
+        if only_years and int(only_years.group(1)) <= 20:
+            years = max(years, int(only_years.group(1)))
         for match in _EXPERIENCE.finditer(sentence):
             value = int(next(g for g in match.groups() if g))
             # "at least 2 years" alone may be about a degree or contract
@@ -60,3 +67,14 @@ def required_experience(description) -> int:
             if value <= 20:
                 years = max(years, value)
     return years
+
+
+@lru_cache(maxsize=10_000)
+def read_requirements(description) -> tuple[tuple, tuple, int]:
+    """(required skills, preferred skills, years) of one post.
+
+    Remembered, because reading thousands of posts takes many seconds and their text does not
+    change from one CV to the next.
+    """
+    required, preferred = skill_requirements(description)
+    return tuple(required), tuple(preferred), required_experience(description)
