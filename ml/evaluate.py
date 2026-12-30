@@ -14,7 +14,7 @@ import numpy as np
 
 import ml
 from ml import matcher
-from ml.skills import add_implied, is_scored
+from ml.skills import add_implied
 
 DATA = Path(__file__).parent / "tests"
 
@@ -36,9 +36,9 @@ def load(pairs_csv, jobs_csv, cv_folder):
             job["skills"] = matcher.job_skills(job)
         cosines = matcher.similarities(profile, [job for job, _ in pairs])
         for (job, label), cosine in zip(pairs, cosines):
-            matched, missing = matcher.compare_skills(have, job["skills"])
-            scored = sum(map(is_scored, matched))
-            rows.append((cv, label, float(cosine), scored, scored + len(missing), job["title"]))
+            check = matcher.check_job(profile, have, job)
+            rows.append((cv, label, float(cosine), check["overlap_matched"], check["wanted"],
+                         job["title"], check["factor"]))
     return rows
 
 
@@ -57,12 +57,12 @@ def main(pairs_csv=DATA / "data/eval_pairs.csv", jobs_csv=DATA / "data/sample_jo
     rows = load(pairs_csv, jobs_csv, cv_folder)
 
     def score_all(**settings):
-        return [matcher.blend(r[2], r[3], r[4], **settings) for r in rows]
+        return [matcher.blend(r[2], r[3], r[4], **settings) * r[6] for r in rows]
 
     print(f"{len(rows)} pairs, current settings\n")
     for row, score in sorted(zip(rows, score_all()), key=lambda x: (x[0][0], -x[1])):
         print(f"  label {row[1]}  score {score:.0%}  similarity {row[2]:.2f}  "
-              f"skills {row[3]}/{row[4]}  {row[0]} -> {row[5]}")
+              f"skills {row[3]:g}/{row[4]}  {row[0]} -> {row[5]}")
     for label, name in ((2, "good"), (1, "partly"), (0, "not a match")):
         values = [s for r, s in zip(rows, score_all()) if r[1] == label]
         if values:

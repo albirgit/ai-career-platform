@@ -130,7 +130,8 @@ def test_right_job_is_near_the_top(jobs, file, best):
 def test_result_shape(jobs):
     result = ml.rank_jobs(ml.parse_cv(CVS / "1_software_one_column.pdf"), jobs)
     assert len(result) == 20
-    assert list(result[0]) == ["job_id", "score", "matched_skills", "missing_skills", "reason"]
+    assert list(result[0]) == ["job_id", "score", "matched_skills", "missing_skills",
+                               "required_missing", "min_experience_years", "reason"]
     assert [r["score"] for r in result] == sorted((r["score"] for r in result), reverse=True)
     json.dumps(result)
 

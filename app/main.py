@@ -35,7 +35,9 @@ def results(profile):
         job = by_id[r["job_id"]]
         matches.append({**{k: job.get(k) for k in FIELDS},
                         "score": float(r["score"]), "reason": r["reason"],
-                        "matched": r["matched_skills"], "missing": r["missing_skills"]})
+                        "matched": r["matched_skills"], "missing": r["missing_skills"],
+                        "required_missing": r.get("required_missing", []),
+                        "min_years": r.get("min_experience_years", 0)})
     courses = backend.load_courses()
     wanted = {s: courses.get(s, [])[:3] for m in matches for s in m["missing"]}
     names = set(profile.get("skills") or [])

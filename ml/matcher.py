@@ -5,6 +5,7 @@ from functools import lru_cache
 import numpy as np
 
 from .embeddings import embed_texts, job_text, profile_text
+from .job_requirements import required_experience, skill_requirements
 from .skills import add_implied, clean_text, extract_skills, is_scored, normalise_skills, skill_label
 
 # Tune these with: python -m ml.evaluate
@@ -16,6 +17,11 @@ SIMILARITY_HIGH = 0.65
 # A job with fewer detected skills than this relies more on similarity.
 FULL_SKILL_COUNT = 3
 SHOWN_IN_REASON = 4
+# Score reductions. Jobs are ranked lower, never hidden, because the text rules can be wrong.
+REQUIRED_PENALTY = 0.30        # when every required skill is missing
+PENALTY_PER_YEAR = 0.12        # for each year of experience short
+MAX_EXPERIENCE_PENALTY = 0.50
+PREFERRED_WEIGHT = 0.5         # a preferred skill counts half as much as a normal one
 
 
 def rank_jobs(profile: dict, jobs, top_k: int = 20) -> list[dict]:
@@ -30,17 +36,48 @@ def rank_jobs(profile: dict, jobs, top_k: int = 20) -> list[dict]:
     cv_skills = add_implied(normalise_skills(profile.get("skills")))
     results = []
     for job, cosine in zip(jobs, similarity):
-        matched, missing = compare_skills(cv_skills, job_skills(job))
-        scored = sum(map(is_scored, matched))
+        check = check_job(profile, cv_skills, job)
+        matched, missing = check["matched"], check["missing"]
+        score = blend(float(cosine), check["overlap_matched"], check["wanted"]) * check["factor"]
+        reason = make_reason(matched, missing)
+        if check["required_missing"]:
+            reason += " · Required but missing: " + ", ".join(map(skill_label, check["required_missing"]))
+        years, have = check["years"], profile.get("experience_years") or 0
+        if years > have:
+            reason += f" · Asks for {years}+ years of experience, your CV shows {have:g}"
         results.append({
             "job_id": job["job_id"],
-            "score": blend(float(cosine), scored, scored + len(missing)),
+            "score": round(score, 2),
             "matched_skills": matched,
             "missing_skills": missing,
-            "reason": make_reason(matched, missing),
+            "required_missing": check["required_missing"],
+            "min_experience_years": years,
+            "reason": reason,
         })
     results.sort(key=lambda r: r["score"], reverse=True)
     return results[:top_k]
+
+
+def check_job(profile, cv_skills, job) -> dict:
+    """Skills and experience of one CV against one job."""
+    required, preferred = skill_requirements(job.get("description"))
+    wanted = list(dict.fromkeys(job_skills(job) + required + preferred))
+    matched, missing = compare_skills(cv_skills, wanted)
+    scored = [s for s in matched if is_scored(s)]
+
+    def weight(skills):
+        return sum(PREFERRED_WEIGHT if s in preferred else 1 for s in skills)
+
+    total = len(scored) + len(missing)
+    overlap = total * weight(scored) / weight(scored + missing) if total else 0
+    required_missing = [s for s in missing if s in required]
+    years = required_experience(job.get("description"))
+    short = max(years - float(profile.get("experience_years") or 0), 0)
+    factor = 1 - min(short * PENALTY_PER_YEAR, MAX_EXPERIENCE_PENALTY)
+    if required_missing:
+        factor *= 1 - REQUIRED_PENALTY * len(required_missing) / len(required)
+    return {"matched": matched, "missing": missing, "required_missing": required_missing,
+            "years": years, "wanted": total, "overlap_matched": overlap, "factor": factor}
 
 
 def blend(cosine, matched, wanted, skills_weight=None, low=None, high=None) -> float:

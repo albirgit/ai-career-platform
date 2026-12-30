@@ -22,8 +22,16 @@ function jobCard(j) {
       <div><h3>${esc(j.title)}</h3><div class="muted">${esc(meta)}</div></div></div>
     <div class="grid two"><div><div class="label">Skills you have</div>${chips(j.matched, "ok")}</div>
       <div><div class="label">Skills to learn</div>${chips(j.missing, "no")}</div></div>
+    ${warnings(j)}
     <details><summary>Description and match explanation</summary><p>${esc(j.description || "No description given.")}</p><p class="muted">${esc(j.reason)}</p></details>
     <div class="actions">${action}<button class="btn ghost" disabled>Rewrite my CV (paid)</button></div></article>`;
+}
+
+function warnings(j) {
+  const have = data.profile.experience_years || 0, out = [];
+  if (j.required_missing?.length) out.push(`Required skills missing: ${j.required_missing.map(label).join(", ")}`);
+  if (j.min_years > have) out.push(`Asks for ${j.min_years}+ years of experience, your CV shows ${have}`);
+  return out.map((t) => `<p class="notice">${esc(t)}</p>`).join("");
 }
 
 function renderJobs() {
