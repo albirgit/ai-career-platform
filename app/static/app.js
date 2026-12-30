@@ -1,7 +1,8 @@
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const newId = () => ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, (c) => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
-let data = null, session = newId(), applied = new Set(), city = "";
+let data = null, session = newId(), applied = new Set(), city = "", jobLimit = 0;
+const JOBS_PER_PAGE = 10;
 
 const label = (s) => data?.labels?.[s] ?? s;
 const chips = (list, kind) => list.length ? list.map((s) => `<span class="chip ${kind}">${esc(label(s))}</span>`).join("") : '<span class="muted">None</span>';
@@ -13,7 +14,7 @@ function notice(text) { const n = $("#notice"); n.textContent = text; n.hidden =
 function jobCard(j) {
   const pct = Math.round(j.score * 100);
   const colour = pct >= 70 ? "#1f4d3f" : pct >= 40 ? "#a8833f" : "#b4603c";
-  const meta = [j.company, j.city, j.is_remote ? "Remote" : "", j.date_posted ? "Posted " + String(j.date_posted).slice(0, 10) : "", j.source ? "Source: " + j.source : ""].filter(Boolean).join(" · ");
+  const meta = [j.company, j.city, j.is_remote && j.city !== "Remote" ? "Remote" : "", j.date_posted ? "Posted " + String(j.date_posted).slice(0, 10) : "", j.source ? "Source: " + j.source : ""].filter(Boolean).join(" · ");
   const url = /^https?:\/\//.test(j.apply_url || "") ? j.apply_url : "";
   const action = !url ? '<span class="muted">This job has no link.</span>'
     : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener" data-apply="${esc(j.job_id)}">${applied.has(j.job_id) ? "Applied · open again ↗" : "Apply ↗"}</a>`;
@@ -36,19 +37,32 @@ function warnings(j) {
 
 function renderJobs() {
   const jobs = data.jobs, cities = [...new Set(jobs.map((j) => j.city).filter(Boolean))].sort();
-  const shown = jobs.filter((j) => !city || j.city === city);
   $("#jobs").innerHTML = `<h2>Your job matches</h2>${sampleNote()}
-    <div class="grid three">${stat("Jobs shown", jobs.length)}${stat("Best match", jobs.length ? Math.round(jobs[0].score * 100) + "%" : "-")}${stat("Strong matches (70%+)", jobs.filter((j) => j.score >= .7).length)}</div>
+    <div class="grid three">${stat(`Matched jobs (${data.match_percent}%+)`, data.matched_total)}${stat("Best match", jobs.length ? Math.round(jobs[0].score * 100) + "%" : "-")}${stat("Strong matches (70%+)", jobs.filter((j) => j.score >= .7).length)}</div>
     <p class="center"><select id="city"><option value="">All cities</option>${cities.map((c) => `<option ${c === city ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></p>
-    ${shown.map(jobCard).join("") || '<p class="notice">No jobs to show.</p>'}`;
+    <div id="job-list"></div>
+    <p id="job-count" class="center muted"></p>
+    <p class="center"><button id="more-jobs" class="btn ghost">Show more</button></p>`;
+  jobLimit = 0;
+  showMoreJobs();
+}
+
+// Adds the next jobs below the ones already on the page.
+function showMoreJobs() {
+  const found = data.jobs.filter((j) => !city || j.city === city);
+  const next = found.slice(jobLimit, jobLimit + JOBS_PER_PAGE);
+  jobLimit += JOBS_PER_PAGE;
+  $("#job-list").insertAdjacentHTML("beforeend", next.map(jobCard).join("") || '<p class="notice">No jobs to show.</p>');
+  $("#job-count").textContent = found.length ? `Showing ${Math.min(jobLimit, found.length)} of ${found.length} jobs` : "";
+  $("#more-jobs").hidden = found.length <= jobLimit;
 }
 
 function renderSkills() {
-  const wanted = {};
-  data.jobs.forEach((j) => j.missing.forEach((s) => (wanted[s] ||= []).push(j.title)));
+  const wanted = {}, top = data.jobs.slice(0, data.top_jobs);
+  top.forEach((j) => j.missing.forEach((s) => (wanted[s] ||= []).push(j.title)));
   const list = Object.entries(wanted).sort((a, b) => b[1].length - a[1].length);
   $("#skills").innerHTML = `<h2>Your skill-gap plan</h2>${sampleNote()}` + (!list.length ? '<p class="notice">No missing skills in your top jobs.</p>' :
-    `<div class="card">${list.slice(0, 6).map(([s, t]) => `<div class="row"><b>${esc(label(s))}</b><span class="muted">${t.length} of ${data.jobs.length} jobs</span></div><div class="track"><i style="width:${t.length / data.jobs.length * 100}%"></i></div>`).join("")}</div>
+    `<div class="card">${list.slice(0, 6).map(([s, t]) => `<div class="row"><b>${esc(label(s))}</b><span class="muted">${t.length} of your top ${top.length} jobs</span></div><div class="track"><i style="width:${t.length / top.length * 100}%"></i></div>`).join("")}</div>
     <h2>Courses</h2><div class="grid two">${list.map(([s, t]) => `<div class="card lift"><h3>${esc(label(s))}</h3><p class="muted">Needed for: ${esc(t.join(", "))}</p><ul>${(data.courses[s] || []).map((c) => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a> · ${esc(c.platform)}</li>`).join("") || "<li>No course listed yet.</li>"}</ul></div>`).join("")}</div>`);
 }
 
@@ -95,6 +109,7 @@ drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files[0]); };
 
 $("#jobs").onclick = (e) => {
+  if (e.target.id === "more-jobs") return showMoreJobs();
   const id = e.target.dataset.apply;
   if (!id) return;
   if (applied.has(id)) return;
