@@ -1,0 +1,14 @@
+{
+  "name": "Ayesha Tariq",
+  "email": "ayesha.tariq@example.com",
+  "skills": ["python", "sql", "power bi", "excel", "pandas", "statistics"],
+  "education": [
+    "BS Statistics, University of the Punjab, 2020 - 2024",
+    "ICS, Punjab College, 2018 - 2020"
+  ],
+  "experience_years": 1.2,
+  "projects": [
+    "Customer Churn Prediction: Logistic regression and XGBoost in scikit-learn, 0.86 AUC.",
+    "Lahore Air Quality Dashboard: Tableau dashboard on five years of open data."
+  ]
+}

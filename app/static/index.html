@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareerMatch</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+<nav><a class="brand" href="#home">Career<span>Match</span></a>
+  <div class="tabs"><a href="#home">Home</a><a href="#jobs">Jobs</a><a href="#skills">Skill plan</a><a href="#courses">Courses</a><a href="#profile">Profile</a></div>
+  <button id="delete" class="btn ghost">Delete my data</button></nav>
+<main>
+  <p id="notice" class="notice" hidden></p>
+  <section id="home">
+    <div class="hero">
+      <div><span class="pill">Built for fresh graduates in Pakistan</span>
+        <h1>Your CV.<br><span class="grad">Your best-fit jobs.</span></h1>
+        <p class="lead">See how well you match each job, which skills you are missing, and where to learn them.</p></div>
+      <label id="drop" class="card drop">
+        <input id="file" type="file" accept=".pdf,.docx" hidden>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7l-4-4z"/><path d="M14 3v4h4M12 17v-6m-3 3 3-3 3 3"/></svg><b>Drop your CV here</b><span class="muted">or click to choose a PDF or DOCX (max 5 MB)</span>
+        <span class="btn">Choose file</span>
+        <small class="muted">Used only to match jobs. The file is not saved.</small>
+      </label>
+    </div>
+    <p class="center"><button id="sample" class="btn ghost">Try with a sample profile</button></p>
+    <h2>How it works</h2>
+    <div class="grid four">
+      <div class="card lift"><div class="num">01</div><b>Upload</b><p class="muted">Add your CV as a PDF or Word file.</p></div>
+      <div class="card lift"><div class="num">02</div><b>Read</b><p class="muted">Your skills and education are picked out of the text.</p></div>
+      <div class="card lift"><div class="num">03</div><b>Match</b><p class="muted">Each job's required skills are compared with yours.</p></div>
+      <div class="card lift"><div class="num">04</div><b>Apply</b><p class="muted">Learn what is missing and open the original job post.</p></div>
+    </div>
+  </section>
+  <section id="jobs"></section>
+  <section id="skills"></section>
+  <section id="courses"><h2>Course library</h2><p id="total" class="muted"></p>
+    <div class="actions"><input id="search" type="search" placeholder="Search courses, e.g. python"><select id="topic"></select></div>
+    <div id="list" class="grid three"></div><p class="center"><button id="more" class="btn ghost">Show more</button></p></section>
+  <section id="profile"></section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
